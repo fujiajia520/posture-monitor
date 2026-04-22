@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中国医科大学坐姿实时监测系统</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: "Microsoft YaHei", Arial, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background:
+        radial-gradient(circle at 10% 14%, rgba(255, 223, 140, 0.34) 0%, rgba(255, 223, 140, 0.14) 16%, rgba(255, 223, 140, 0) 34%),
+        radial-gradient(circle at 88% 10%, rgba(255, 230, 170, 0.26) 0%, rgba(255, 230, 170, 0.10) 14%, rgba(255, 230, 170, 0) 30%),
+        radial-gradient(circle at 50% 100%, rgba(196, 222, 248, 0.48) 0%, rgba(196, 222, 248, 0.18) 24%, rgba(196, 222, 248, 0) 48%),
+        linear-gradient(180deg, #dfeeff 0%, #edf5ff 52%, #e3f0ff 100%);
+      color: #16385f;
+      position: relative;
+    }
+    .bg-scene {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .warm-glow {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(34px);
+      opacity: 0.52;
+    }
+    .warm-glow.g1 {
+      width: 260px;
+      height: 260px;
+      left: -50px;
+      top: 40px;
+      background: rgba(255, 218, 126, 0.34);
+    }
+    .warm-glow.g2 {
+      width: 300px;
+      height: 300px;
+      right: -10px;
+      top: 30px;
+      background: rgba(255, 228, 162, 0.24);
+    }
+    .cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.42);
+      border-radius: 999px;
+      filter: blur(1px);
+      animation: floatCloud 18s ease-in-out infinite;
+    }
+    .cloud::before,
+    .cloud::after {
+      content: "";
+      position: absolute;
+      background: rgba(255, 255, 255, 0.42);
+      border-radius: 50%;
+    }
+    .cloud.c1 {
+      width: 88px;
+      height: 28px;
+      top: 72px;
+      left: 30px;
+    }
+    .cloud.c1::before {
+      width: 30px;
+      height: 30px;
+      left: 13px;
+      top: -11px;
+    }
+    .cloud.c1::after {
+      width: 38px;
+      height: 38px;
+      right: 11px;
+      top: -16px;
+    }
+    .cloud.c2 {
+      width: 100px;
+      height: 30px;
+      top: 116px;
+      right: 32px;
+      animation-delay: -7s;
+    }
+    .cloud.c2::before {
+      width: 34px;
+      height: 34px;
+      left: 16px;
+      top: -11px;
+    }
+    .cloud.c2::after {
+      width: 42px;
+      height: 42px;
+      right: 10px;
+      top: -18px;
+    }
+    .cloud.c3 {
+      width: 76px;
+      height: 24px;
+      bottom: 210px;
+      left: 120px;
+      animation-delay: -11s;
+    }
+    .cloud.c3::before {
+      width: 26px;
+      height: 26px;
+      left: 9px;
+      top: -9px;
+    }
+    .cloud.c3::after {
+      width: 32px;
+      height: 32px;
+      right: 9px;
+      top: -14px;
+    }
+    .cloud.c4 {
+      width: 82px;
+      height: 24px;
+      bottom: 120px;
+      right: 220px;
+      animation-delay: -5s;
+    }
+    .cloud.c4::before {
+      width: 28px;
+      height: 28px;
+      left: 10px;
+      top: -10px;
+    }
+    .cloud.c4::after {
+      width: 34px;
+      height: 34px;
+      right: 10px;
+      top: -14px;
+    }
+    @keyframes floatCloud {
+      0%, 100% {
+        transform: translateX(0) translateY(0);
+      }
+      50% {
+        transform: translateX(10px) translateY(-6px);
+      }
+    }
+    .desk-wrap {
+      position: absolute;
+      right: 18px;
+      bottom: 8px;
+      width: 390px;
+      opacity: 0.50;
+      z-index: 0;
+    }
+    .container {
+      position: relative;
+      z-index: 2;
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 26px 22px 30px;
+    }
+    .top-banner {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 24px;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.74);
+      border: 1px solid rgba(187, 209, 233, 0.72);
+      box-shadow: 0 16px 40px rgba(78, 112, 160, 0.10);
+      backdrop-filter: blur(10px);
+      border-radius: 30px;
+      padding: 24px 28px;
+      margin-bottom: 20px;
+    }
+    .brand-card {
+      min-height: 210px;
+      border-radius: 26px;
+      background: linear-gradient(180deg, rgba(241, 247, 255, 0.96) 0%, rgba(231, 241, 252, 0.94) 100%);
+      border: 1px solid #cfe0f2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+    }
+    .brand-inner {
+      width: 100%;
+      max-width: 300px;
+      height: 190px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.92);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      box-shadow: 0 10px 22px rgba(91, 122, 169, 0.12);
+      overflow: hidden;
+      position: relative;
+    }
+    .brand-frame {
+      width: 100%;
+      height: 220px;
+      border: none;
+      background: transparent;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .title-wrap {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 190px;
+    }
+    .title-wrap h1 {
+      font-size: 28px;
+      line-height: 1.24;
+      color: #173b64;
+      margin-bottom: 10px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+    .subtitle {
+      font-size: 14px;
+      color: #5c789d;
+      letter-spacing: 0.5px;
+      margin-bottom: 14px;
+    }
+    .intro-text {
+      font-size: 14px;
+      line-height: 1.9;
+      color: #617d9d;
+      max-width: 620px;
+      margin-bottom: 14px;
+    }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: #edf5ff;
+      color: #3a6bb0;
+      border: 1px solid #cfe0f5;
+      font-size: 14px;
+    }
+    .main-grid {
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      gap: 20px;
+    }
+    .panel {
+      background: rgba(255, 255, 255, 0.80);
+      border: 1px solid rgba(183, 206, 232, 0.62);
+      box-shadow: 0 12px 35px rgba(76, 110, 160, 0.08);
+      backdrop-filter: blur(8px);
+      border-radius: 24px;
+      padding: 18px;
+    }
+    .panel h2 {
+      font-size: 18px;
+      color: #24476f;
+      margin-bottom: 14px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    button {
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      cursor: pointer;
+      padding: 12px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      transition: 0.2s ease;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.08);
+    }
+    button:hover {
+      transform: translateY(-1px);
+    }
+    button:disabled {
+      background: #c7d0db !important;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+    #connectBtn {
+      background: #2cc36b;
+    }
+    #disconnectBtn {
+      background: #eb5a46;
+    }
+    #batteryOnBtn {
+      background: #3b8fe0;
+    }
+    #batteryOffBtn {
+      background: #e9a51f;
+    }
+    .data-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 18px;
+    }
+    .data-card,
+    .battery-card {
+      background: #f6fbff;
+      border: 1px solid #d8e8f8;
+      border-radius: 18px;
+      padding: 14px 12px;
+      text-align: center;
+    }
+    .data-card .label,
+    .battery-card .label {
+      color: #607d9c;
+      font-size: 14px;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+    .data-card .value {
+      color: #1b3555;
+      font-size: 28px;
+      font-weight: 800;
+    }
+    .unit {
+      font-size: 14px;
+      color: #6f87a3;
+      margin-top: 4px;
+    }
+    .battery-card {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: linear-gradient(135deg, #fffaf0 0%, #f5fbff 100%);
+    }
+    .battery-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .battery-box {
+      min-width: 90px;
+      height: 60px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #ffefbf 0%, #ffe08a 100%);
+      color: #6b4b00;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 800;
+      box-shadow: inset 0 0 0 1px rgba(180, 130, 0, 0.12);
+    }
+    .chart-title {
+      font-size: 18px;
+      color: #24476f;
+      margin-bottom: 2px;
+      font-weight: 800;
+    }
+    .chart-sub {
+      font-size: 13px;
+      color: #6d87a4;
+      margin-bottom: 8px;
+    }
+    .chart-box {
+      height: 440px;
+      position: relative;
+      margin-top: 8px;
+    }
+    .log {
+      margin-top: 16px;
+      background: #f7fbff;
+      border: 1px solid #dbe8f6;
+      border-radius: 18px;
+      padding: 14px;
+      height: 140px;
+      overflow-y: auto;
+      font-size: 13px;
+      color: #25486f;
+      white-space: pre-wrap;
+      line-height: 1.6;
+    }
+    .tip-box {
+      margin-top: 14px;
+      background: #fff9ec;
+      border: 1px solid #f0deb5;
+      color: #7a5a17;
+      border-radius: 16px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.8;
+    }
+    @media (max-width: 1024px) {
+      .top-banner,
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+      .title-wrap {
+        min-height: auto;
+      }
+      .desk-wrap {
+        width: 220px;
+        right: 10px;
+        bottom: 10px;
+        opacity: 0.24;
+      }
+      .brand-inner {
+        max-width: 260px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-scene" aria-hidden="true">
+    <div class="warm-glow g1"></div>
+    <div class="warm-glow g2"></div>
+    <div class="cloud c1"></div>
+    <div class="cloud c2"></div>
+    <div class="cloud c3"></div>
+    <div class="cloud c4"></div>
+    <svg class="desk-wrap" viewBox="0 0 460 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="290" cy="284" rx="132" ry="22" fill="#d7e6f6" />
+      <ellipse cx="132" cy="248" rx="44" ry="10" fill="#dbe7f4" />
+      <ellipse cx="296" cy="246" rx="88" ry="12" fill="#dbe7f4" />
+      <rect x="222" y="166" width="170" height="16" rx="8" fill="#d7ad86" />
+      <rect x="238" y="182" width="12" height="70" rx="6" fill="#c99d73" />
+      <rect x="358" y="182" width="12" height="70" rx="6" fill="#c99d73" />
+      <rect x="338" y="126" width="10" height="42" rx="5" fill="#7c9abe" />
+      <rect x="322" y="118" width="34" height="10" rx="5" fill="#90abc9" />
+      <path d="M355 118C349 104 332 98 315 104" stroke="#7c9abe" stroke-width="6" stroke-linecap="round" />
+      <path d="M313 104L297 94" stroke="#7c9abe" stroke-width="6" stroke-linecap="round" />
+      <path d="M299 90C290 92 285 100 286 108L308 106L299 90Z" fill="#ffd98b" opacity="0.75" />
+      <rect x="252" y="152" width="48" height="14" rx="4" fill="#edf4fb" />
+      <rect x="258" y="144" width="34" height="10" rx="3" fill="#f9fcff" />
+      <rect x="302" y="156" width="24" height="5" rx="2.5" fill="#88a6c7" />
+      <rect x="328" y="154" width="5" height="20" rx="2.5" transform="rotate(16 328 154)" fill="#496f96" />
+      <rect x="102" y="206" width="52" height="18" rx="9" fill="#d3bea5" />
+      <rect x="112" y="224" width="9" height="42" rx="4.5" fill="#c2ab90" />
+      <rect x="136" y="224" width="9" height="42" rx="4.5" fill="#c2ab90" />
+      <ellipse cx="145" cy="212" rx="42" ry="12" fill="#e5c7a8" opacity="0.22" />
+      <circle cx="150" cy="102" r="28" fill="#ffd9b1" />
+      <path d="M124 96C130 78 155 68 175 79" stroke="#9a6b4b" stroke-width="7" stroke-linecap="round" />
+      <path d="M125 90C134 82 145 79 161 81" stroke="#9a6b4b" stroke-width="5" stroke-linecap="round" />
+      <path d="M136 108C139 110 143 110 146 108" stroke="#9b6a48" stroke-width="3.5" stroke-linecap="round" />
+      <path d="M156 108C159 110 163 110 166 108" stroke="#9b6a48" stroke-width="3.5" stroke-linecap="round" />
+      <path d="M145 121C150 124 157 124 162 121" stroke="#9b6a48" stroke-width="3.5" stroke-linecap="round" />
+      <rect x="122" y="130" width="58" height="64" rx="20" fill="#f5bb77" />
+      <path d="M129 132C140 141 154 145 171 143" stroke="#eba563" stroke-width="4" stroke-linecap="round" />
+      <path d="M175 145L236 153" stroke="#f5bb77" stroke-width="12" stroke-linecap="round" />
+      <path d="M172 157L233 159" stroke="#f5bb77" stroke-width="12" stroke-linecap="round" />
+      <rect x="132" y="191" width="12" height="54" rx="6" fill="#f5bb77" />
+      <rect x="157" y="191" width="12" height="54" rx="6" fill="#f5bb77" />
+      <rect x="118" y="194" width="42" height="12" rx="6" fill="#f6d8a2" />
+      <path d="M180 144C183 133 190 125 201 119" stroke="#ecb06f" stroke-width="5" stroke-linecap="round" opacity="0.55" />
+      <rect x="286" y="147" width="12" height="3.5" rx="1.75" fill="#9db7d3" />
+      <rect x="274" y="149" width="8" height="3.5" rx="1.75" fill="#9db7d3" />
+    </svg>
+  </div>
+
+  <div class="container">
+    <div class="top-banner">
+      <div class="brand-card">
+        <div class="brand-inner">
+          <iframe
+            class="brand-frame"
+            src="./index_embed_logo.html"
+            title="中国医科大学校徽"
+            scrolling="no">
+          </iframe>
+        </div>
+      </div>
+
+      <div class="title-wrap">
+        <h1>中国医科大学坐姿实时监测系统</h1>
+        <div class="subtitle">Posture Monitoring via XIAO BLE Real-time Sensor Stream</div>
+        <div class="intro-text">
+          面向课堂、实验室与日常自主学习场景的实时姿态监测界面，结合三轴加速度数据与设备电量反馈，帮助使用者更直观地观察坐姿变化趋势，营造舒适、专注、友好的学习监测体验。
+        </div>
+        <div class="status-chip" id="statusChip">蓝牙状态正常待连接</div>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <div class="panel">
+        <h2>设备控制与实时数据</h2>
+
+        <div class="btn-group">
+          <button id="connectBtn">连接BLE</button>
+          <button id="disconnectBtn" disabled>断开</button>
+        </div>
+
+        <div class="btn-group">
+          <button id="batteryOnBtn" disabled>开启电量通知</button>
+          <button id="batteryOffBtn" disabled>关闭电量通知</button>
+        </div>
+
+        <div class="data-grid">
+          <div class="data-card">
+            <div class="label">X轴</div>
+            <div class="value" id="ax">0.00</div>
+            <div class="unit">m/s²</div>
+          </div>
+
+          <div class="data-card">
+            <div class="label">Y轴</div>
+            <div class="value" id="ay">0.00</div>
+            <div class="unit">m/s²</div>
+          </div>
+
+          <div class="data-card">
+            <div class="label">Z轴</div>
+            <div class="value" id="az">0.00</div>
+            <div class="unit">m/s²</div>
+          </div>
+
+          <div class="battery-card">
+            <div class="battery-left">
+              <div class="label">实时电池电量</div>
+              <div class="unit">当前设备剩余电量</div>
+            </div>
+            <div class="battery-box">
+              <span id="batt">0</span>%
+            </div>
+          </div>
+
+          <div class="battery-card" style="grid-column:1 / -1; background: linear-gradient(135deg, #eef7ff 0%, #f7fbff 100%);">
+            <div class="battery-left">
+              <div class="label">当前坐姿状态</div>
+              <div class="unit">jingzhi / qianqing / houqing / zouqing / youqing</div>
+            </div>
+            <div class="battery-box" style="min-width:140px; background: linear-gradient(135deg, #dff3ff 0%, #cbe8ff 100%); color:#17456f;">
+              <span id="postureState">jingzhi</span>
+            </div>
+          </div>
+
+          <div class="data-card" style="grid-column:1 / -1; text-align:left;">
+            <div class="label">当前动作已持续</div>
+            <div class="value" id="postureDuration" style="font-size:24px;">0 秒</div>
+            <div class="unit">当前连续动作时长</div>
+          </div>
+
+          <div class="data-card" style="grid-column:1 / -1; text-align:left;">
+            <div class="label">今日累计时长</div>
+            <div id="dailyStats" style="font-size:15px; color:#1b3555; line-height:1.9;">
+              jingzhi: 0 秒<br>
+              qianqing: 0 秒<br>
+              houqing: 0 秒<br>
+              zouqing: 0 秒<br>
+              youqing: 0 秒
+            </div>
+          </div>
+        </div>
+
+        <div class="tip-box" id="compatTip">
+          使用说明：请通过 HTTPS 网页访问，并使用支持 Web Bluetooth 的浏览器。推荐 Chrome、Edge、Android Chrome。首次连接时需要手动点击“连接BLE”并选择设备。
+        </div>
+
+        <div class="log" id="log"></div>
+      </div>
+
+      <div class="panel">
+        <div class="chart-title">三轴加速度实时波形</div>
+        <div class="chart-sub">X / Y / Z axis live waveform</div>
+        <div class="chart-box">
+          <canvas id="accelChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================
+    // BLE UUID
+    // =========================
+    const ACC_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+    const ACC_CHAR = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+    const POSTURE_CHAR = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+    const BATT_SERVICE = "0000180f-0000-1000-8000-00805f9b34fb";
+    const BATT_CHAR = "00002a19-0000-1000-8000-00805f9b34fb";
+
+    // =========================
+    // 全局变量
+    // =========================
+    let device = null;
+    let server = null;
+    let accChar = null;
+    let battChar = null;
+    let postureChar = null;
+    let batteryNotifyEnabled = false;
+
+    const POSTURE_KEYS = ["jingzhi", "qianqing", "houqing", "zouqing", "youqing"];
+
+    let currentPosture = "jingzhi";
+    let postureStartTime = null;
+    let lastSampleTime = null;
+    let postureTimer = null;
+    let isBleConnected = false;
+
+    // =========================
+    // 工具函数
+    // =========================
+    function log(msg) {
+      const d = new Date().toLocaleTimeString();
+      const el = document.getElementById("log");
+      el.textContent += `[${d}] ${msg}\n`;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function setStatus(text) {
+      document.getElementById("statusChip").innerText = text;
+    }
+
+    function isHttpsOrLocalhost() {
+      return location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+    }
+
+    function checkBleSupport() {
+      if (!isHttpsOrLocalhost()) {
+        log("当前页面不是 HTTPS，Web Bluetooth 无法使用");
+        setStatus("请通过 HTTPS 访问此页面");
+        document.getElementById("connectBtn").disabled = true;
+        document.getElementById("compatTip").innerHTML =
+          "当前页面不是 HTTPS，浏览器将禁止 Web Bluetooth。请把本页面部署到 GitHub Pages、Netlify 或 Vercel 后再访问。";
+        return false;
+      }
+
+      if (!navigator.bluetooth) {
+        log("当前浏览器不支持 Web Bluetooth");
+        setStatus("当前浏览器不支持 BLE");
+        document.getElementById("connectBtn").disabled = true;
+        document.getElementById("compatTip").innerHTML =
+          "当前浏览器不支持 Web Bluetooth。推荐使用最新版 Chrome、Edge 或 Android Chrome 打开 HTTPS 页面。";
+        return false;
+      }
+
+      return true;
+    }
+
+    function getTodayKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function createEmptyDailyStats() {
+      return {
+        date: getTodayKey(),
+        jingzhi: 0,
+        qianqing: 0,
+        houqing: 0,
+        zouqing: 0,
+        youqing: 0
+      };
+    }
+
+    function saveHistoryRecord(dayData) {
+      const history = JSON.parse(localStorage.getItem("posture_history") || "[]");
+      history.push(dayData);
+      localStorage.setItem("posture_history", JSON.stringify(history));
+    }
+
+    function loadDailyStats() {
+      const saved = localStorage.getItem("posture_daily_stats");
+      if (!saved) {
+        const initData = createEmptyDailyStats();
+        localStorage.setItem("posture_daily_stats", JSON.stringify(initData));
+        return initData;
+      }
+
+      let data = JSON.parse(saved);
+      if (data.date !== getTodayKey()) {
+        saveHistoryRecord(data);
+        data = createEmptyDailyStats();
+        localStorage.setItem("posture_daily_stats", JSON.stringify(data));
+      }
+      return data;
+    }
+
+    function saveDailyStats(data) {
+      localStorage.setItem("posture_daily_stats", JSON.stringify(data));
+    }
+
+    let dailyStats = loadDailyStats();
+
+    function ensureTodayStats() {
+      if (dailyStats.date !== getTodayKey()) {
+        saveHistoryRecord(dailyStats);
+        dailyStats = createEmptyDailyStats();
+        saveDailyStats(dailyStats);
+        renderDailyStats();
+        log("已自动切换到新的一天，坐姿累计已重置");
+      }
+    }
+
+    function formatDuration(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      if (h > 0) return `${h} 小时 ${m} 分 ${s} 秒`;
+      if (m > 0) return `${m} 分 ${s} 秒`;
+      return `${s} 秒`;
+    }
+
+    function renderDailyStats() {
+      document.getElementById("dailyStats").innerHTML = `
+        jingzhi: ${formatDuration(dailyStats.jingzhi)}<br>
+        qianqing: ${formatDuration(dailyStats.qianqing)}<br>
+        houqing: ${formatDuration(dailyStats.houqing)}<br>
+        zouqing: ${formatDuration(dailyStats.zouqing)}<br>
+        youqing: ${formatDuration(dailyStats.youqing)}
+      `;
+    }
+
+    function renderCurrentPosture() {
+      document.getElementById("postureState").innerText = currentPosture;
+      if (!isBleConnected || postureStartTime === null) {
+        document.getElementById("postureDuration").innerText = "0 秒";
+        return;
+      }
+      document.getElementById("postureDuration").innerText =
+        formatDuration(Date.now() - postureStartTime);
+    }
+
+    function startPostureTimer() {
+      stopPostureTimer();
+      postureTimer = setInterval(() => {
+        ensureTodayStats();
+        renderCurrentPosture();
+      }, 1000);
+    }
+
+    function stopPostureTimer() {
+      if (postureTimer) {
+        clearInterval(postureTimer);
+        postureTimer = null;
+      }
+    }
+
+    function updatePostureStats() {
+      if (!isBleConnected || lastSampleTime === null) return;
+
+      ensureTodayStats();
+
+      const now = Date.now();
+      const elapsed = now - lastSampleTime;
+      lastSampleTime = now;
+
+      if (dailyStats[currentPosture] !== undefined) {
+        dailyStats[currentPosture] += elapsed;
+      }
+
+      saveDailyStats(dailyStats);
+      renderCurrentPosture();
+      renderDailyStats();
+    }
+
+    function cleanupConnectionState() {
+      isBleConnected = false;
+      postureStartTime = null;
+      lastSampleTime = null;
+      stopPostureTimer();
+
+      if (accChar) {
+        try {
+          accChar.removeEventListener("characteristicvaluechanged", handleAccelChanged);
+        } catch (e) {}
+      }
+      if (postureChar) {
+        try {
+          postureChar.removeEventListener("characteristicvaluechanged", handlePostureChanged);
+        } catch (e) {}
+      }
+      if (battChar) {
+        try {
+          battChar.removeEventListener("characteristicvaluechanged", handleBatteryChanged);
+        } catch (e) {}
+      }
+
+      batteryNotifyEnabled = false;
+      accChar = null;
+      battChar = null;
+      postureChar = null;
+      server = null;
+      device = null;
+
+      document.getElementById("connectBtn").disabled = false;
+      document.getElementById("disconnectBtn").disabled = true;
+      document.getElementById("batteryOnBtn").disabled = true;
+      document.getElementById("batteryOffBtn").disabled = true;
+
+      document.getElementById("ax").innerText = "0.00";
+      document.getElementById("ay").innerText = "0.00";
+      document.getElementById("az").innerText = "0.00";
+      document.getElementById("batt").innerText = "0";
+
+      renderCurrentPosture();
+      renderDailyStats();
+    }
+
+    async function disconnectDevice(showLog = true) {
+      try {
+        if (battChar && batteryNotifyEnabled) {
+          try {
+            await battChar.stopNotifications();
+          } catch (e) {}
+        }
+        if (accChar) {
+          try {
+            await accChar.stopNotifications();
+          } catch (e) {}
+        }
+        if (postureChar) {
+          try {
+            await postureChar.stopNotifications();
+          } catch (e) {}
+        }
+
+        if (device && device.gatt && device.gatt.connected) {
+          device.gatt.disconnect();
+        }
+      } catch (err) {
+        console.warn(err);
+      } finally {
+        cleanupConnectionState();
+        setStatus("蓝牙已断开");
+        if (showLog) log("已断开连接");
+      }
+    }
+
+    // =========================
+    // 图表
+    // =========================
+    const ctx = document.getElementById("accelChart").getContext("2d");
+    const maxPoints = 100;
+
+    const chart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: Array(maxPoints).fill(""),
+        datasets: [
+          {
+            label: "X",
+            data: Array(maxPoints).fill(0),
+            borderColor: "red",
+            borderWidth: 2,
+            pointRadius: 0,
+            fill: false
+          },
+          {
+            label: "Y",
+            data: Array(maxPoints).fill(0),
+            borderColor: "blue",
+            borderWidth: 2,
+            pointRadius: 0,
+            fill: false
+          },
+          {
+            label: "Z",
+            data: Array(maxPoints).fill(0),
+            borderColor: "green",
+            borderWidth: 2,
+            pointRadius: 0,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        animation: false,
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            labels: {
+              color: "#35577e",
+              boxWidth: 36,
+              font: {
+                size: 14,
+                weight: "bold"
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: {
+              color: "rgba(90,120,160,0.12)"
+            },
+            ticks: {
+              display: false
+            }
+          },
+          y: {
+            min: -20,
+            max: 20,
+            grid: {
+              color: "rgba(90,120,160,0.15)"
+            },
+            ticks: {
+              color: "#58759a"
+            }
+          }
+        }
+      }
+    });
+
+    function pushData(chart, x, y, z) {
+      chart.data.datasets[0].data.shift();
+      chart.data.datasets[0].data.push(x);
+
+      chart.data.datasets[1].data.shift();
+      chart.data.datasets[1].data.push(y);
+
+      chart.data.datasets[2].data.shift();
+      chart.data.datasets[2].data.push(z);
+
+      chart.update("none");
+    }
+
+    // =========================
+    // BLE 数据处理
+    // =========================
+    function handleAccelChanged(e) {
+      const dv = e.target.value;
+      if (dv.byteLength < 12) return;
+
+      const x = dv.getFloat32(0, true);
+      const y = dv.getFloat32(4, true);
+      const z = dv.getFloat32(8, true);
+
+      document.getElementById("ax").innerText = x.toFixed(2);
+      document.getElementById("ay").innerText = y.toFixed(2);
+      document.getElementById("az").innerText = z.toFixed(2);
+
+      pushData(chart, x, y, z);
+      updatePostureStats();
+    }
+
+    function handleBatteryChanged(e) {
+      const v = e.target.value.getUint8(0);
+      document.getElementById("batt").innerText = v;
+      log(`接收电量：${v} %`);
+    }
+
+    function handlePostureChanged(e) {
+      const v = e.target.value.getUint8(0);
+      const postureMap = ["jingzhi", "qianqing", "houqing", "zouqing", "youqing"];
+      const newPosture = postureMap[v] || "jingzhi";
+
+      if (newPosture !== currentPosture) {
+        log(`坐姿状态切换: ${currentPosture} -> ${newPosture}`);
+        currentPosture = newPosture;
+        postureStartTime = Date.now();
+      }
+
+      document.getElementById("postureState").innerText = currentPosture;
+      renderCurrentPosture();
+    }
+
+    // =========================
+    // 按钮事件
+    // =========================
+    document.getElementById("connectBtn").onclick = async () => {
+      if (!checkBleSupport()) return;
+
+      try {
+        log("正在扫描 BLE 设备...");
+        setStatus("蓝牙扫描中");
+
+        device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [ACC_SERVICE, BATT_SERVICE]
+        });
+
+        device.addEventListener("gattserverdisconnected", () => {
+          log("设备断开");
+          setStatus("设备已断开");
+          cleanupConnectionState();
+          alert("设备已断开连接");
+        });
+
+        server = await device.gatt.connect();
+        log("GATT 连接成功");
+        setStatus("蓝牙已连接");
+
+        isBleConnected = true;
+        currentPosture = "jingzhi";
+        lastSampleTime = Date.now();
+        postureStartTime = Date.now();
+
+        startPostureTimer();
+        renderCurrentPosture();
+
+        const accSrv = await server.getPrimaryService(ACC_SERVICE);
+        accChar = await accSrv.getCharacteristic(ACC_CHAR);
+        postureChar = await accSrv.getCharacteristic(POSTURE_CHAR);
+
+        await accChar.startNotifications();
+        accChar.addEventListener("characteristicvaluechanged", handleAccelChanged);
+
+        await postureChar.startNotifications();
+        postureChar.addEventListener("characteristicvaluechanged", handlePostureChanged);
+
+        const battSrv = await server.getPrimaryService(BATT_SERVICE);
+        battChar = await battSrv.getCharacteristic(BATT_CHAR);
+
+        document.getElementById("connectBtn").disabled = true;
+        document.getElementById("disconnectBtn").disabled = false;
+        document.getElementById("batteryOnBtn").disabled = false;
+        document.getElementById("batteryOffBtn").disabled = true;
+
+        log("连接成功！");
+      } catch (err) {
+        log("错误：" + err.message);
+        setStatus("蓝牙连接失败");
+        cleanupConnectionState();
+      }
+    };
+
+    document.getElementById("disconnectBtn").onclick = async () => {
+      await disconnectDevice(true);
+    };
+
+    document.getElementById("batteryOnBtn").onclick = async () => {
+      if (!battChar || batteryNotifyEnabled) return;
+
+      try {
+        battChar.addEventListener("characteristicvaluechanged", handleBatteryChanged);
+        await battChar.startNotifications();
+        batteryNotifyEnabled = true;
+
+        const value = await battChar.readValue();
+        const v = value.getUint8(0);
+        document.getElementById("batt").innerText = v;
+
+        log(`当前电量：${v} %`);
+        document.getElementById("batteryOnBtn").disabled = true;
+        document.getElementById("batteryOffBtn").disabled = false;
+        log("电量通知已开启");
+      } catch (err) {
+        log("开启电量通知失败：" + err.message);
+      }
+    };
+
+    document.getElementById("batteryOffBtn").onclick = async () => {
+      if (!battChar || !batteryNotifyEnabled) return;
+
+      try {
+        await battChar.stopNotifications();
+        battChar.removeEventListener("characteristicvaluechanged", handleBatteryChanged);
+        batteryNotifyEnabled = false;
+        document.getElementById("batteryOnBtn").disabled = false;
+        document.getElementById("batteryOffBtn").disabled = true;
+        log("电量通知已关闭");
+      } catch (err) {
+        log("关闭电量通知失败：" + err.message);
+      }
+    };
+
+    // =========================
+    // 页面初始化
+    // =========================
+    renderDailyStats();
+    renderCurrentPosture();
+    checkBleSupport();
+  </script>
+</body>
+</html>
